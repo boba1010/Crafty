@@ -15,7 +15,6 @@ public sealed class WorldBatchRenderer(MeshRenderer meshRenderer) : IDisposable
 
     public double BuildBudgetMs { get; set; } = 2.0;
 
-    // Call once per frame, before DrawOpaque.
     public void Update(Vector3 cameraPos)
     {
         while (WorldMeshManager.TryDequeueRemovedChunk(out var removed))
@@ -68,7 +67,6 @@ public sealed class WorldBatchRenderer(MeshRenderer meshRenderer) : IDisposable
         }
     }
 
-    // Call after SetPipeline(TranslucentPipeline).
     public void DrawTranslucent(Matrix4x4 mvp, Vector4 clip, Vector3 cameraPos)
     {
         _translucentOrder.Clear();

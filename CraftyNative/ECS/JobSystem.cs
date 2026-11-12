@@ -21,7 +21,7 @@ public sealed class JobSystem : IJobSystem, IDisposable
             {
                 Name = $"CraftyNative.Worker.{i}",
                 IsBackground = true,
-                Priority = ThreadPriority.Normal
+                Priority = ThreadPriority.AboveNormal
             };
             _workerThreads[i].Start();
         }

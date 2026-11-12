@@ -97,6 +97,11 @@ public struct Scene
             yield return new WorldObject(id);
     }
 
+    public int GetEntityCount<T>() where T : unmanaged, IComponent
+    {
+        return GetStore<T>().EntitiesCount;
+    }
+
     public bool HasComponent<T>(WorldObject obj) where T : unmanaged, IComponent
     {
         return GetStore<T>().Contains(obj.Id);

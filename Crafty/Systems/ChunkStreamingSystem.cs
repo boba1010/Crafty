@@ -12,8 +12,6 @@ namespace Crafty.Systems;
 
 public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
 {
-    public int StreamingDistance { get; set; } = 8;
-
     public int MaxConcurrentLoads { get; set; } = 2;
     public int MaxConcurrentMeshes { get; set; } = 2;
 
@@ -74,7 +72,7 @@ public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
 
     private void UpdateStreaming(int centerX, int centerZ)
     {
-        int radius = StreamingDistance;
+        int radius = WorldConfiguration.StreamDistance;
         int radiusSquared = radius * radius;
 
         HashSet<(int x, int z)> required = [];

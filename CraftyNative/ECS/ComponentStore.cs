@@ -45,4 +45,5 @@ public sealed class ComponentStore<T> where T : struct, IComponent
     }
 
     public IEnumerable<uint> Entities => _entities;
+    public int EntitiesCount => _entities.Count;
 }

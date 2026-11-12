@@ -21,7 +21,6 @@ public static class WorldMeshManager
 
     public static IEnumerable<KeyValuePair<(int X, int Z), ChunkMeshSet>> Chunks => _chunkSets;
     public static bool HasDirtyBlocks => !_dirtyBlocks.IsEmpty;
-    public static float RenderDistance { get; set; } = 256f;
 
     public static void MarkBlockDirty(int x, int y, int z)
     {
@@ -214,7 +213,7 @@ public static class WorldMeshManager
     {
         int sectionSize = SectionCoordinate.SectionSize;
 
-        float renderDistanceBlocks = RenderDistance * SectionCoordinate.ChunkSize;
+        float renderDistanceBlocks = WorldConfiguration.RenderDistnace * SectionCoordinate.ChunkSize;
         float renderDistanceSquared = renderDistanceBlocks * renderDistanceBlocks;
 
         int sectionCount = _sections.Count;
