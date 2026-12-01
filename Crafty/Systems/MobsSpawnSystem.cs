@@ -1,6 +1,7 @@
 ﻿using Crafty.ChunkGeneration.World;
 using Crafty.Components;
 using Crafty.Core;
+using Crafty.MeshBuilding;
 using CraftyNative.ECS;
 using CraftyNative.Scenes;
 using CraftyNative.ThreeD;
@@ -47,7 +48,7 @@ public sealed class MobsSpawnSystem : IGameplaySystem
 
     private static WorldObject BuildZombieModel(ref Scene scene)
     {
-        var mesh = MeshBuilder.BuildPlayerMesh();
+        var mesh = MobMeshBuilder.BuildMesh();
 
         var zombieModel = scene.CreateObject();
 

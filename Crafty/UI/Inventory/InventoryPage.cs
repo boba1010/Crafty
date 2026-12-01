@@ -1,4 +1,5 @@
-﻿using CraftyNative.HUD;
+﻿using Crafty.MeshBuilding;
+using CraftyNative.HUD;
 using CraftyNative.UI;
 using System.Numerics;
 
@@ -123,7 +124,7 @@ public sealed class InventoryPage : Page, IInventoryLayout
         CraftingResultSlot.Add(resultSlot);
         SlotInteraction.RegisterOutput(resultSlot);
 
-        PlayerModel.Model = MeshBuilder.BuildPlayerMesh();
+        PlayerModel.Model = PlayerMeshBuilder.BuildPlayerMesh();
 
         InventoryModel.Columns.Add(new(60, GridUnit.Pixel));
         InventoryModel.Columns.Add(new(100, GridUnit.Pixel));

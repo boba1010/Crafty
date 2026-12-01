@@ -16,6 +16,7 @@ using CraftyNative.ThreeD.Meshes;
 using CraftyNative.ThreeD.Physics;
 using System.Numerics;
 using CraftyNative.ThreeD.World;
+using Crafty.MeshBuilding;
 
 namespace Crafty;
 
@@ -119,7 +120,7 @@ public sealed class MainWindow : Window
         HudInventory.Initialize();
         HudDeathScreen.Initialize(QuitAndSave);
 
-        HudInventory.AddTab("Blocks", "Blocks", MeshBuilder.BuildBlockMesh(1));
+        HudInventory.AddTab("Blocks", "Blocks", ItemsMeshBuilder.BuildBlockMesh(1));
         
         _camera = _gameWorld.Scene.CreateObject();
         var playerModel = BuildPlayer();
@@ -169,7 +170,7 @@ public sealed class MainWindow : Window
         {
             uint block = slot.BlockId ?? slot.ItemId;
             if (!meshCache.TryGetValue(block, out var mesh))
-                meshCache[block] = mesh = MeshBuilder.BuildBlockMesh(block);
+                meshCache[block] = mesh = ItemsMeshBuilder.BuildBlockMesh(block);
             return mesh;
         };
         InventorySystem.BlockIdResolver = itemId =>
@@ -188,9 +189,9 @@ public sealed class MainWindow : Window
         _gameWorld.Scene.Systems.Add(new PlayerMovementSystem());
         _gameWorld.Scene.Systems.Add(new GravitySystem());
         _gameWorld.Scene.Systems.Add(new CollisionSystem(_world));
-        _gameWorld.Scene.Systems.Add(new HostileMobAttackSystem());
+        //_gameWorld.Scene.Systems.Add(new HostileMobAttackSystem());
         _gameWorld.Scene.Systems.Add(new CombatSystem());
-        _gameWorld.Scene.Systems.Add(new DamageSystem());
+        //_gameWorld.Scene.Systems.Add(new DamageSystem());
         _gameWorld.Scene.Systems.Add(new FallDamageSystem());
         _gameWorld.Scene.Systems.Add(new DeathSystem());
         _gameWorld.Scene.Systems.Add(new RespawnSystem());
@@ -198,8 +199,8 @@ public sealed class MainWindow : Window
         _gameWorld.Scene.Systems.Add(new HotbarSystem());
         _gameWorld.Scene.Systems.Add(new PlayerBlockInteractionSystem(_world));
         _gameWorld.Scene.Systems.Add(new WorldMeshUpdateSystem(_world));
-        _gameWorld.Scene.Systems.Add(new MobsSpawnSystem());
-        _gameWorld.Scene.Systems.Add(new MobPathFinderSystem());
+        //_gameWorld.Scene.Systems.Add(new MobsSpawnSystem());
+        //_gameWorld.Scene.Systems.Add(new MobPathFinderSystem());
 
         SystemAPI.JobSystem = new JobSystem();
     }
@@ -207,7 +208,7 @@ public sealed class MainWindow : Window
     // for third person rendering in later alpha versions
     private WorldObject BuildPlayer()
     {
-        var mesh = MeshBuilder.BuildPlayerMesh();
+        var mesh = PlayerMeshBuilder.BuildPlayerMesh();
 
         _playerAnimation = PlayerAnimation.Create(mesh);
         _animationManager = new(_playerAnimation);
@@ -229,7 +230,7 @@ public sealed class MainWindow : Window
 
     private void BuildHand()
     {
-        var mesh = MeshBuilder.BuildPlayerHandMesh();
+        var mesh = PlayerMeshBuilder.BuildPlayerHandMesh();
 
         _hand = _gameWorld.Scene.CreateObject();
         _heldBlock = _gameWorld.Scene.CreateObject();
@@ -271,7 +272,6 @@ public sealed class MainWindow : Window
             PauseMenu.Render(Size);
 
         _gameWorld.Render(deltaTime);
-
 
         double frameTime = deltaTime * 1000.0;
 

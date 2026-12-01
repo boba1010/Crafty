@@ -7,6 +7,7 @@ using CraftyNative.Scenes;
 using CraftyNative.ThreeD;
 using CraftyNative.ThreeD.World;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 
 namespace Crafty.Systems;
 
@@ -21,20 +22,27 @@ public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
     private int _lastChunkZ;
     private bool _initialized;
 
+    // Chunks that get a mesh (inside StreamDistance), nearest first.
+    private readonly List<(int x, int z, int distance)> _meshOrder = [];
+    private readonly HashSet<(int x, int z)> _meshTargets = [];
+
+    // Chunks that must be loaded: the mesh targets plus all their neighbors.
     private readonly HashSet<(int x, int z)> _requiredChunks = [];
+
     private readonly HashSet<(int x, int z)> _loadingChunks = [];
+    private readonly HashSet<(int x, int z)> _readyChunks = [];   // generated and lit
+    private readonly HashSet<(int x, int z)> _meshingChunks = [];
+    private readonly HashSet<(int x, int z)> _meshedChunks = [];
 
     private readonly ConcurrentQueue<Chunk> _completedLoads = new();
 
     private readonly List<(int x, int z, int distance)> _pendingLoads = [];
     private int _pendingLoadIndex;
 
-    private readonly Queue<Chunk> _meshQueue = new();
-    private readonly HashSet<(int x, int z)> _meshQueued = [];
-    private readonly HashSet<(int x, int z)> _meshingChunks = [];
-    private readonly HashSet<(int x, int z)> _meshedChunks = [];
-
     private readonly List<(JobFence fence, int x, int z)> _activeMeshJobs = [];
+
+    private readonly List<(int x, int z)> _removals = [];
+    private bool _cleanupNeeded;
 
     private int _loadsInFlight;
 
@@ -45,8 +53,17 @@ public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
         ProcessCompletedLoads();
         ProcessCompletedMeshes();
 
+        if (_cleanupNeeded)
+            Cleanup();
+
         PumpLoads();
         PumpMeshes();
+
+        FrameProfiler.Gauge("worldChunks", _world.chunks.Count);
+        FrameProfiler.Gauge("meshChunks", WorldMeshManager.Chunks.Count());
+        FrameProfiler.Gauge("pendingLoads", _pendingLoads.Count - _pendingLoadIndex);
+        FrameProfiler.Gauge("playerX", _lastChunkX);
+        FrameProfiler.Gauge("playerZ", _lastChunkZ);
     }
 
     private void UpdatePlayerPosition(ref Scene scene)
@@ -75,10 +92,9 @@ public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
         int radius = WorldConfiguration.StreamDistance;
         int radiusSquared = radius * radius;
 
-        HashSet<(int x, int z)> required = [];
-
-        _pendingLoads.Clear();
-        _pendingLoadIndex = 0;
+        _meshOrder.Clear();
+        _meshTargets.Clear();
+        _requiredChunks.Clear();
 
         for (int z = centerZ - radius; z <= centerZ + radius; z++)
         {
@@ -91,30 +107,100 @@ public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
                 if (distance > radiusSquared)
                     continue;
 
-                var coordinate = (x, z);
-                required.Add(coordinate);
+                _meshOrder.Add((x, z, distance));
+                _meshTargets.Add((x, z));
 
-                if (_world.GetChunk(x, z) is { } chunk)
-                    QueueMesh((Chunk)chunk);
-                else if (!_loadingChunks.Contains(coordinate))
-                    _pendingLoads.Add((x, z, distance));
+                for (int nz = -1; nz <= 1; nz++)
+                {
+                    for (int nx = -1; nx <= 1; nx++)
+                        _requiredChunks.Add((x + nx, z + nz));
+                }
             }
         }
 
-        // Retire chunks that are no longer required.
-        foreach (var coordinate in _requiredChunks)
+        _meshOrder.Sort(static (a, b) => a.distance.CompareTo(b.distance));
+
+        _pendingLoads.Clear();
+        _pendingLoadIndex = 0;
+
+        foreach (var (x, z) in _requiredChunks)
         {
-            if (required.Contains(coordinate))
+            if (_readyChunks.Contains((x, z)) || _loadingChunks.Contains((x, z)))
                 continue;
 
-            RetireChunk(coordinate);
-        }
+            int dx = x - centerX;
+            int dz = z - centerZ;
 
-        _requiredChunks.Clear();
-        _requiredChunks.UnionWith(required);
+            _pendingLoads.Add((x, z, dx * dx + dz * dz));
+        }
 
         // Nearest chunks are generated first.
         _pendingLoads.Sort(static (a, b) => a.distance.CompareTo(b.distance));
+
+        _cleanupNeeded = true;
+    }
+
+    // Runs on the main thread. Both removals are cheap concurrent dictionary operations,
+    // and doing them here avoids racing a reload of the same chunk.
+    private void Cleanup()
+    {
+        _cleanupNeeded = false;
+
+        // Remove meshes that are out of range.
+        _removals.Clear();
+
+        foreach (var coordinate in _meshedChunks)
+        {
+            if (!_meshTargets.Contains(coordinate))
+                _removals.Add(coordinate);
+        }
+
+        foreach (var (x, z) in _removals)
+        {
+            _meshedChunks.Remove((x, z));
+            WorldMeshManager.RemoveChunk(x, z);
+        }
+
+        // Unload block data that is no longer needed.
+        _removals.Clear();
+
+        foreach (var coordinate in _readyChunks)
+        {
+            // A running mesh job reads its neighbors, so keep them until it finishes.
+            if (!_requiredChunks.Contains(coordinate) && !IsUsedByMeshJob(coordinate))
+                _removals.Add(coordinate);
+        }
+
+        foreach (var (x, z) in _removals)
+        {
+            _readyChunks.Remove((x, z));
+            _world.UnloadChunk(x, z);
+        }
+    }
+
+    private bool IsUsedByMeshJob((int x, int z) coordinate)
+    {
+        foreach (var (_, x, z) in _activeMeshJobs)
+        {
+            if (Math.Abs(x - coordinate.x) <= 1 && Math.Abs(z - coordinate.z) <= 1)
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool AreNeighborsReady(int x, int z)
+    {
+        for (int dz = -1; dz <= 1; dz++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (!_readyChunks.Contains((x + dx, z + dz)))
+                    return false;
+            }
+        }
+
+        return true;
     }
 
     private void PumpLoads()
@@ -123,18 +209,7 @@ public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
         {
             var (x, z, distance) = _pendingLoads[_pendingLoadIndex++];
 
-            var coordinate = (x, z);
-
-            if (!_requiredChunks.Contains(coordinate))
-                continue;
-
-            if (_world.GetChunk(x, z) is { } existing)
-            {
-                QueueMesh((Chunk)existing);
-                continue;
-            }
-
-            if (!_loadingChunks.Add(coordinate))
+            if (_readyChunks.Contains((x, z)) || !_loadingChunks.Add((x, z)))
                 continue;
 
             _loadsInFlight++;
@@ -150,59 +225,38 @@ public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
             var coordinate = (chunk.X, chunk.Z);
 
             _loadingChunks.Remove(coordinate);
+            _readyChunks.Add(coordinate);
             _loadsInFlight--;
 
             if (!_requiredChunks.Contains(coordinate))
-            {
-                SystemAPI.JobSystem.Submit(new UnloadChunkJob(_world, chunk.X, chunk.Z));
-                continue;
-            }
-
-            QueueMesh(chunk);
+                _cleanupNeeded = true;
         }
     }
 
-    private void QueueMesh(Chunk chunk)
-    {
-        var coordinate = (chunk.X, chunk.Z);
-
-        if (_meshedChunks.Contains(coordinate) || _meshingChunks.Contains(coordinate) || !_meshQueued.Add(coordinate))
-            return;
-
-        var firstSection = new SectionCoordinate(chunk.X, chunk.Z, 0, 0, 0);
-
-        if (WorldMeshManager.TryGet(firstSection, out _))
-        {
-            _meshedChunks.Add(coordinate);
-            return;
-        }
-
-        _meshQueue.Enqueue(chunk);
-    }
-
+    // A chunk is meshed only once all 8 neighbors are ready (diagonals are needed for AO).
+    // Otherwise unloaded neighbors look like air and produce hidden walls that stay in the mesh.
     private void PumpMeshes()
     {
-        while (_activeMeshJobs.Count < MaxConcurrentMeshes && _meshQueue.TryDequeue(out var chunk))
+        foreach (var (x, z, _) in _meshOrder)
         {
-            var coordinate = (chunk.X, chunk.Z);
+            if (_activeMeshJobs.Count >= MaxConcurrentMeshes)
+                return;
 
-            _meshQueued.Remove(coordinate);
+            var coordinate = (x, z);
 
-            // Discard stale queue entries.
-            if (!_requiredChunks.Contains(coordinate))
+            if (_meshedChunks.Contains(coordinate) || _meshingChunks.Contains(coordinate) || !AreNeighborsReady(x, z))
                 continue;
 
-            if (!ReferenceEquals(_world.GetChunk(chunk.X, chunk.Z), chunk))
+            if (_world.GetChunk(x, z) is not { } chunk)
                 continue;
 
-            if (_meshedChunks.Contains(coordinate) || !_meshingChunks.Add(coordinate))
-                continue;
+            _meshingChunks.Add(coordinate);
 
             var fence = SystemAPI.JobSystem.CreateFence();
 
             SystemAPI.JobSystem.Submit(new BuildChunkMeshJob(_world, chunk), fence: fence);
 
-            _activeMeshJobs.Add((fence, chunk.X, chunk.Z));
+            _activeMeshJobs.Add((fence, x, z));
         }
     }
 
@@ -218,26 +272,11 @@ public sealed class ChunkStreamingSystem(World world) : IGameplaySystem
             var coordinate = (job.x, job.z);
 
             _meshingChunks.Remove(coordinate);
-
             _activeMeshJobs.RemoveAt(i);
 
-            if (_requiredChunks.Contains(coordinate))
-                _meshedChunks.Add(coordinate);
-            else
-                SystemAPI.JobSystem.Submit(new UnloadChunkJob(_world, job.x, job.z));
+            // Cleanup removes the mesh again if it went out of range while building.
+            _meshedChunks.Add(coordinate);
+            _cleanupNeeded = true;
         }
-    }
-
-    private void RetireChunk((int x, int z) coordinate)
-    {
-        if (_loadingChunks.Contains(coordinate) || _meshingChunks.Contains(coordinate))
-            return;
-
-        // Queued mesh entries become stale and are ignored by PumpMeshes.
-        _meshQueued.Remove(coordinate);
-        _meshedChunks.Remove(coordinate);
-
-        if (_world.GetChunk(coordinate.x, coordinate.z) is not null)
-            SystemAPI.JobSystem.Submit(new UnloadChunkJob(_world, coordinate.x, coordinate.z));
     }
 }

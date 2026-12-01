@@ -27,7 +27,7 @@ public unsafe static class CraftyNative
     private static ISwapchain _swapchain = null!;
     private static ICommandQueue _queue = null!;
     private static ITexture _depthTexture = null!;
-    
+
     private static RenderResources _resources = null!;
     private static MeshRenderer _meshRenderer = null!;
     private static WorldBatchRenderer _worldBatchRenderer = null!;
@@ -141,7 +141,9 @@ public unsafe static class CraftyNative
 
         var viewProjection = view * projection;
 
+        long t = FrameProfiler.Start();
         SkyRenderer.Render(_commandBuffer, cameraTransform.Position, viewProjection);
+        FrameProfiler.Stop("sky", t);
 
         var clip = new Vector4(0, 0, size.X, size.Y);
 
@@ -149,11 +151,17 @@ public unsafe static class CraftyNative
         _commandBuffer.SetPipeline(_resources.OpaquePipeline);
 
         var updateWatch = Stopwatch.StartNew();
+        t = FrameProfiler.Start();
         _worldBatchRenderer.Update(cameraTransform.Position);
+        FrameProfiler.Stop("batchBuild", t);
         updateWatch.Stop();
 
         var drawingStopWatch = Stopwatch.StartNew();
+        t = FrameProfiler.Start();
         _worldBatchRenderer.DrawOpaque(viewProjection, clip);
+        FrameProfiler.Stop("opaque", t);
+
+        t = FrameProfiler.Start();
         drawingStopWatch.Stop();
 
         foreach (var (objectId, renderable) in scene.Renderables)
@@ -171,9 +179,15 @@ public unsafe static class CraftyNative
                 _meshRenderer.Draw(renderable.Mesh, model * view * projection, clip: new Vector4(0, 0, size.X, size.Y));
         }
 
+        FrameProfiler.Stop("entities", t);
+
         // ---- Pass 2: translucent sections (glass, ice), far to near ----
+        t = FrameProfiler.Start();
         _commandBuffer.SetPipeline(_resources.TranslucentPipeline);
         _worldBatchRenderer.DrawTranslucent(viewProjection, clip, cameraTransform.Position);
+        FrameProfiler.Stop("translucent", t);
+
+        t = FrameProfiler.Start();
 
         Vector2 vector2Size = new(size.X, size.Y);
 
@@ -190,8 +204,13 @@ public unsafe static class CraftyNative
         UITextRenderer.RenderOverlay(_commandBuffer, vector2Size);
 
         _commandBuffer.End();
+        FrameProfiler.Stop("ui", t);
 
+        t = FrameProfiler.Start();
         _swapchain.Present();
+        FrameProfiler.Stop("present", t);
+
+        FrameProfiler.Gauge("gpuMeshes", _meshRenderer.GpuMeshCount);
 
         _elapsed += deltaTime;
         _maxUpdateMs = Math.Max(_maxUpdateMs, updateWatch.Elapsed.TotalMilliseconds);
@@ -228,7 +247,7 @@ public unsafe static class CraftyNative
         _resources.Dispose();
 
         NativeMaterialsManager.Clear();
-        
+
         _depthTexture?.Dispose();
         _commandBuffer?.Dispose();
         _queue?.Dispose();

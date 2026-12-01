@@ -1,4 +1,5 @@
 ﻿using Crafty.ChunkGeneration.World;
+using Crafty.MeshBuilding;
 using CraftyNative.ECS;
 using CraftyNative.ThreeD.World;
 

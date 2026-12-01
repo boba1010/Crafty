@@ -7,8 +7,8 @@ namespace Crafty.Systems;
 
 public sealed class WorldTimeSystem : IGameplaySystem
 {
-    //public float DayLengthSeconds { get; set; } = 1800f;
-    public float DayLengthSeconds { get; set; } = 60f;
+    public float DayLengthSeconds { get; set; } = 1800f;
+    //public float DayLengthSeconds { get; set; } = 60f;
     public float TimeOfDay { get; private set; } = 0.25f;
     public static float Daylight => Math.Clamp(SunRenderer.Direction.Y, 0f, 1f);
     public static float Moonlight => Math.Clamp(-SunRenderer.Direction.Y, 0f, 1f);

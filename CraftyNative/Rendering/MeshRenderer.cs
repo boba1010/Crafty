@@ -10,6 +10,8 @@ public sealed class MeshRenderer(IGraphicsDevice device, ICommandBuffer commandB
 {
     private readonly Dictionary<Mesh, GPUMesh> _gpuMeshes = [];
 
+    public int GpuMeshCount => _gpuMeshes.Count;
+
     public void Draw(Mesh mesh, Matrix4x4 mvp, bool applyWorldLighting = true, Vector4? clip = null)
     {
         var gpuMesh = GetOrCreateMesh(mesh);
@@ -56,6 +58,9 @@ public sealed class MeshRenderer(IGraphicsDevice device, ICommandBuffer commandB
         }
 
         commandBuffer.DrawIndexed((uint)mesh.Indices.Count);
+
+        FrameProfiler.DrawCalls++;
+        FrameProfiler.Triangles += mesh.Indices.Count / 3;
     }
 
     public void Release(Mesh? mesh)

@@ -1,5 +1,6 @@
 ﻿using Crafty.Components;
 using Crafty.Core;
+using Crafty.MeshBuilding;
 using Crafty.UI;
 using CraftyNative;
 using CraftyNative.ECS;
@@ -165,7 +166,7 @@ public sealed class InventorySystem : IGameplaySystem
             if (!string.IsNullOrEmpty(item.BlockId))
             {
                 var blockId = GameAPIs.BlockRegistry.Get(item.BlockId);
-                HudInventory.SetItem("Blocks", MeshBuilder.BuildBlockMesh(blockId), itemId);
+                HudInventory.SetItem("Blocks", ItemsMeshBuilder.BuildBlockMesh(blockId), itemId);
             }
         }
 

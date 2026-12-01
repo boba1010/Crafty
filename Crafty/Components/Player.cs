@@ -4,7 +4,7 @@ namespace Crafty.Components;
 
 public struct Player() : IComponent
 {
-    public GameMode GameMode = GameMode.Survival;
+    public GameMode GameMode = GameMode.Creative;
     public Prespective Prespective;
 }
 

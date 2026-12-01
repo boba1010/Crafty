@@ -18,12 +18,15 @@ public sealed class GameWorld : IDisposable
             if (GameStateManager.IsPaused && system is IGameplaySystem)
                 continue;
 
+            long start = FrameProfiler.Start();
             system.Update(ref Scene, deltaTime);
+            FrameProfiler.Stop(system.GetType().Name, start);
         }
 
         WorldObject camera = Scene.GetEntitiesWith<Camera>().FirstOrDefault();
 
         Rendering.CraftyNative.Render(ref Scene, camera, deltaTime);
+        FrameProfiler.EndFrame();
     }
 
     public void Dispose()

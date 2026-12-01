@@ -11,19 +11,14 @@ public sealed class HostileMobAttackSystem : IGameplaySystem
 {
     public void Update(ref Scene scene, double deltaTime)
     {
-        var players = scene.GetEntitiesWith<Player>().ToArray();
-
-        if (players.Length == 0)
-            return;
-
-        var player = players[0];
+        var player = scene.GetEntitiesWith<Player>().FirstOrDefault();
 
         if (!scene.HasComponent<Transform>(player) || !scene.HasComponent<Damageable>(player))
             return;
 
         ref var playerTransform = ref scene.GetComponent<Transform>(player);
 
-        foreach (var mob in scene.GetEntitiesWith<HostileMob>().ToArray())
+        foreach (var mob in scene.GetEntitiesWith<HostileMob>())
         {
             if (!scene.HasComponent<Attacker>(mob) ||
                 !scene.HasComponent<Transform>(mob) ||

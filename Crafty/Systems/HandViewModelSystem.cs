@@ -1,4 +1,5 @@
 ﻿using Crafty.Components;
+using Crafty.MeshBuilding;
 using CraftyNative;
 using CraftyNative.Animation;
 using CraftyNative.ECS;
@@ -73,7 +74,7 @@ internal sealed class HandViewModelSystem(WorldObject hand, WorldObject heldBloc
                 if (slot.BlockId.HasValue)
                 {
                     uint blockId = slot.BlockId.Value;
-                    var mesh = MeshBuilder.BuildBlockMesh(blockId);
+                    var mesh = ItemsMeshBuilder.BuildBlockMesh(blockId);
 
                     scene.SetRenderable(heldBlock, new(mesh, true));
                     scene.GetRenderable(hand).ShouldRender = false;

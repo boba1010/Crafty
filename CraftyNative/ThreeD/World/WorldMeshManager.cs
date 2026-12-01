@@ -208,42 +208,6 @@ public static class WorldMeshManager
             Interlocked.Increment(ref set.Version);
     }
 
-    private static WorldMeshSection?[] _visibleSectionsBuffer = new WorldMeshSection?[1024];
-    public static int GetVisibleSections(Vector3 cameraPosition, out WorldMeshSection?[] visibleSections)
-    {
-        int sectionSize = SectionCoordinate.SectionSize;
-
-        float renderDistanceBlocks = WorldConfiguration.RenderDistnace * SectionCoordinate.ChunkSize;
-        float renderDistanceSquared = renderDistanceBlocks * renderDistanceBlocks;
-
-        int sectionCount = _sections.Count;
-
-        if (_visibleSectionsBuffer.Length < sectionCount)
-            Array.Resize(ref _visibleSectionsBuffer, Math.Max(sectionCount, _visibleSectionsBuffer.Length * 2));
-
-        int count = 0;
-
-        foreach (var pair in _sections)
-        {
-            var section = pair.Value;
-            var coordinate = pair.Key;
-
-            Vector3 min = coordinate.WorldPosition;
-            Vector3 max = min + new Vector3(sectionSize);
-
-            Vector3 center = (min + max) * 0.5f;
-            Vector3 offset = center - cameraPosition;
-
-            if (offset.LengthSquared() > renderDistanceSquared)
-                continue;
-
-            _visibleSectionsBuffer[count++] = section;
-        }
-
-        visibleSections = _visibleSectionsBuffer;
-        return count;
-    }
-
     public static void Clear()
     {
         _sections.Clear();

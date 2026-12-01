@@ -1,7 +1,6 @@
-﻿namespace Crafty.SDK.World;
+﻿using System.Runtime.InteropServices;
 
-public readonly struct BlockPlacement(uint id, byte state)
-{
-    public uint Id { get; } = id;
-    public byte State { get; } = state;
-}
+namespace Crafty.SDK.World;
+
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public record struct BlockPlacement(uint Id, byte State);

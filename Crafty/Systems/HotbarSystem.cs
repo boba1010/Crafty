@@ -1,4 +1,5 @@
 ﻿using Crafty.Components;
+using Crafty.MeshBuilding;
 using Crafty.UI;
 using CraftyNative;
 using CraftyNative.ECS;
@@ -93,7 +94,7 @@ public sealed class HotbarSystem : IGameplaySystem
         if (_blockMeshes.TryGetValue(blockId, out var cached))
             return cached;
 
-        var mesh = MeshBuilder.BuildBlockMesh(blockId);
+        var mesh = ItemsMeshBuilder.BuildBlockMesh(blockId);
         _blockMeshes[blockId] = mesh;
         return mesh;
     }
